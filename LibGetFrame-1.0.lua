@@ -371,24 +371,43 @@ end
 
 -- if frame doesn't have a name, try to use the key from it's parent
 local function recurseGetName(frame)
-  local name = frame.GetName and frame:GetName() or nil
-  if name then
-    return name
-  end
-  local parent = frame.GetParent and frame:GetParent()
-  if parent then
-    local parentKey = frame.GetParentKey and frame:GetParentKey()
-    if not parentKey then
-      for key, child in pairs(parent) do
-        if child == frame then
-          parentKey = key
+  local keys, seen = {}, {}
+  local fields = 0
+  for depth = 1, maxDepth do
+    if not frame or seen[frame] then return end
+    seen[frame] = true
+    if (frame.IsForbidden and frame:IsForbidden()) or
+       (frame.CanBeAccessedInContext and not frame:CanBeAccessedInContext()) then return end
+    local name = frame.GetName and frame:GetName() or nil
+    if issecretvalue and issecretvalue(name) then return end
+    if name then
+      if type(name) ~= "string" then return end
+      for i = #keys, 1, -1 do
+        name = name .. "." .. keys[i]
+        if #name > 4096 then return end
+      end
+      return name
+    end
+    local parent = frame.GetParent and frame:GetParent()
+    if not parent then return end
+    if (parent.IsForbidden and parent:IsForbidden()) or
+       (parent.CanBeAccessedInContext and not parent:CanBeAccessedInContext()) then return end
+    local key = frame.GetParentKey and frame:GetParentKey()
+    if issecretvalue and issecretvalue(key) then return end
+    if not key then
+      for candidate, child in pairs(parent) do
+        fields = fields + 1
+        if fields > 4096 then return end
+        if not (issecretvalue and (issecretvalue(candidate) or issecretvalue(child))) and
+           (type(candidate) == "string" or type(candidate) == "number") and child == frame then
+          key = candidate
           break
         end
       end
     end
-    if parentKey then
-      return (recurseGetName(parent) or "") .. "." .. parentKey
-    end
+    if type(key) ~= "string" and type(key) ~= "number" then return end
+    keys[#keys + 1] = tostring(key)
+    frame = parent
   end
 end
 
