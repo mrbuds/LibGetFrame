@@ -381,7 +381,7 @@ local function recurseGetName(frame)
     local name = frame.GetName and frame:GetName() or nil
     if issecretvalue and issecretvalue(name) then return end
     if name then
-      if type(name) ~= "string" then return end
+      if type(name) ~= "string" or #name > 4096 then return end
       for i = #keys, 1, -1 do
         name = name .. "." .. keys[i]
         if #name > 4096 then return end
